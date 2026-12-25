@@ -14,7 +14,6 @@ import { SOL_MINT } from '../constants/config';
 import { useAssetStore } from '../state/assetStore';
 import { useWalletConnectStore } from '../state/walletConnectStore';
 import { QRScannerModal } from '../components/QRScannerModal';
-import { HCESession, NFCTagType4, NFCTagType4NDEFContentType } from 'react-native-hce';
 import NfcManager, { NfcTech, NfcEvents } from 'react-native-nfc-manager';
 
 const SOLANA_PAY_SCHEME = 'solana:';
@@ -56,7 +55,7 @@ export const ReceiveScreen = ({ t, wallet, onBack, notify }: any) => {
   const [isReady, setIsReady] = useState(false); 
 
   useEffect(() => {
-    let session: HCESession | null = null;
+    let session: any = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
 
@@ -66,6 +65,13 @@ export const ReceiveScreen = ({ t, wallet, onBack, notify }: any) => {
     const startHceSession = async () => {
       if (Platform.OS !== 'android' || receiveMode !== 'nfc' || !address) return;
       try {
+        // react-native-hce はAndroid専用。iOSでは読み込まない。
+        const {
+          HCESession,
+          NFCTagType4,
+          NFCTagType4NDEFContentType,
+        } = require('react-native-hce');
+
         await stopReaderMode();
         const cleanAmount = sanitizeAmount(amount);
         const paymentUri = cleanAmount ? `${SOLANA_PAY_SCHEME}${address}?amount=${encodeURIComponent(cleanAmount)}` : `${SOLANA_PAY_SCHEME}${address}`;
@@ -98,9 +104,12 @@ export const ReceiveScreen = ({ t, wallet, onBack, notify }: any) => {
             <TouchableOpacity style={[localStyles.tabButton, receiveMode === 'qr' && localStyles.activeTab]} onPress={() => { LayoutAnimation.easeInEaseOut(); setReceiveMode('qr'); }}>
               <QrCode size={18} color={receiveMode === 'qr' ? '#fff' : '#666'} /><Text style={[localStyles.tabText, receiveMode === 'qr' && localStyles.activeTabText]}>QR Code</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[localStyles.tabButton, receiveMode === 'nfc' && localStyles.activeTab]} onPress={() => { LayoutAnimation.easeInEaseOut(); setReceiveMode('nfc'); }}>
-              <CreditCard size={18} color={receiveMode === 'nfc' ? '#fff' : '#666'} /><Text style={[localStyles.tabText, receiveMode === 'nfc' && localStyles.activeTabText]}>{t('nfc_payment') || 'タッチ決済 (NFC)'}</Text>
-            </TouchableOpacity>
+
+            {Platform.OS === 'android' && (
+              <TouchableOpacity style={[localStyles.tabButton, receiveMode === 'nfc' && localStyles.activeTab]} onPress={() => { LayoutAnimation.easeInEaseOut(); setReceiveMode('nfc'); }}>
+                <CreditCard size={18} color={receiveMode === 'nfc' ? '#fff' : '#666'} /><Text style={[localStyles.tabText, receiveMode === 'nfc' && localStyles.activeTabText]}>{t('nfc_payment') || 'タッチ決済 (NFC)'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {receiveMode === 'qr' ? (
@@ -322,8 +331,14 @@ export const SendScreen = ({ t, wallet, connection, contacts, onBack, notify, pr
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <TextInput style={[globalStyles.input, { flex: 1, fontSize: 14, fontWeight: 'normal', borderWidth: 0, marginBottom: 0 }]} placeholder={t('enter_solana_address') || 'Solanaアドレスを入力'} placeholderTextColor="#555" value={address} onChangeText={setAddress} autoFocus={!isScanning} />
                   <View style={{ flexDirection: 'row' }}>
-                    <TouchableOpacity onPress={handleNfcScan} style={{ padding: 8 }}><CreditCard size={24} color="#a855f7" /></TouchableOpacity>
-                    <TouchableOpacity onPress={handleOpenScanner} style={{ padding: 8 }}><QrCode size={24} color="#888" /></TouchableOpacity>
+                    {Platform.OS === 'android' && (
+                      <TouchableOpacity onPress={handleNfcScan} style={{ padding: 8 }}>
+                        <CreditCard size={24} color="#a855f7" />
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity onPress={handleOpenScanner} style={{ padding: 8 }}>
+                      <QrCode size={24} color="#888" />
+                    </TouchableOpacity>
                   </View>
                 </View>
               </View>

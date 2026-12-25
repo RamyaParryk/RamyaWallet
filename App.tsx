@@ -17,7 +17,6 @@ import { SeedVault } from '@solana-mobile/seed-vault-lib';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import mobileAds from 'react-native-google-mobile-ads';
 import NfcManager from 'react-native-nfc-manager';
-import { HCESession, NFCTagType4, NFCTagType4NDEFContentType } from 'react-native-hce';
 
 import { useTranslation } from './src/constants/translations';
 import { styles } from './src/styles/globalStyles';
@@ -229,22 +228,33 @@ export default function App() {
   useEffect(() => {
     const initializeApp = async () => {
       await wait(400);
-      try {
-            await NfcManager.start();
-          } catch (e) {
-            console.log('NfcManager start error:', e);
-          }
-      try {
-        const session = await HCESession.getInstance();
-        const dummyTag = new NFCTagType4({
-          type: NFCTagType4NDEFContentType.URL, 
-          content: 'https://init',
-          writable: false,
-        });
-        await session.setApplication(dummyTag); 
-        await session.setEnabled(false); 
-      } catch (e) {
-        console.log('HCE Init error:', e);
+      // NFC/HCEはAndroid専用。iOSではライブラリの初期化自体を行わない。
+      if (Platform.OS === 'android') {
+        try {
+          await NfcManager.start();
+        } catch (e) {
+          console.log('NfcManager start error:', e);
+        }
+
+        try {
+          const {
+            HCESession,
+            NFCTagType4,
+            NFCTagType4NDEFContentType,
+          } = require('react-native-hce');
+
+          const session = await HCESession.getInstance();
+          const dummyTag = new NFCTagType4({
+            type: NFCTagType4NDEFContentType.URL,
+            content: 'https://init',
+            writable: false,
+          });
+
+          await session.setApplication(dummyTag);
+          await session.setEnabled(false);
+        } catch (e) {
+          console.log('HCE Init error:', e);
+        }
       }
       try {
         const { settings, contacts, language, wallet } = await secureStorage.loadAll();
